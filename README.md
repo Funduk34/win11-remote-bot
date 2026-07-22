@@ -31,10 +31,20 @@ BOT_TOKEN=your_telegram_bot_token
 ADMIN_ID=your_telegram_user_id
 ```
 
-3. **Run the bot:**
+3. **Run manually:**
 ```bash
 python cont.py
 ```
+
+## 🔄 Windows Autostart (Silent Execution)
+
+To make the bot start automatically and completely in the background on system boot:
+
+1. Press `Win + R`, type `shell:startup`, and press **Enter** to open the Windows Startup folder.
+2. Create a **shortcut** to `run.vbs` in the Startup folder.
+3. Right-click the shortcut -> **Properties** -> ensure the **Start in** (*Рабочая папка*) field points to the project root folder.
+
+> 💡 **How it works:** `run.vbs` executes `cont.py` silently in the background via `pythonw` without opening a command prompt window, including a built-in startup delay for network and VPN readiness.
 
 ## 🔒 Security
 

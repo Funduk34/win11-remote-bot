@@ -30,7 +30,6 @@ dp = Dispatcher()
 def is_admin(user_id: int) -> bool:
     return user_id == ADMIN_ID
 
-# --- Безопасное получение статуса системы ---
 def get_system_status() -> str:
     try:
         cpu = psutil.cpu_percent(interval=0.2)
@@ -56,7 +55,6 @@ def get_system_status() -> str:
     except Exception as e:
         return f"❌ Ошибка получения статуса: {e}"
 
-# --- Функция создания скриншота ---
 async def take_and_send_screenshot(target: Message | CallbackQuery):
     shot_path = "screenshot.png"
     try:
@@ -76,7 +74,6 @@ async def take_and_send_screenshot(target: Message | CallbackQuery):
         if os.path.exists(shot_path):
             os.remove(shot_path)
 
-# --- Регистрация встроенного меню команд Telegram ---
 async def setup_bot_commands(bot: Bot):
     commands = [
         BotCommand(command="start", description="🟢 Запуск и главное инлайн-меню"),
@@ -100,20 +97,16 @@ async def setup_bot_commands(bot: Bot):
     ]
     await bot.set_my_commands(commands, scope=BotCommandScopeDefault())
 
-# --- Генератор Главного Инлайн-Меню ---
 def get_main_keyboard():
     builder = InlineKeyboardBuilder()
     
-    # Мониторинг
     builder.button(text="📊 Статус", callback_data="cb_status")
     builder.button(text="🔥 Топ процессов", callback_data="cb_top")
     builder.button(text="🌐 IP", callback_data="cb_ip")
     
-    # Экран и буфер
     builder.button(text="📸 Скриншот", callback_data="cb_screenshot")
     builder.button(text="📋 Прочитать буфер", callback_data="cb_clip")
     
-    # Мультимедиа
     builder.button(text="🔉 -5%", callback_data="cb_vol_down")
     builder.button(text="🔊 +5%", callback_data="cb_vol_up")
     builder.button(text="🔇 Звук", callback_data="cb_mute")
@@ -121,7 +114,6 @@ def get_main_keyboard():
     builder.button(text="⏯ Пауза/Плей", callback_data="cb_play")
     builder.button(text="⏭ Вперед", callback_data="cb_next")
     
-    # Питание
     builder.button(text="🔒 Заблокировать", callback_data="cb_lock")
     builder.button(text="💤 Спящий режим", callback_data="cb_sleep")
     builder.button(text="🔄 Перезагрузка", callback_data="cb_reboot")
@@ -131,7 +123,6 @@ def get_main_keyboard():
     builder.adjust(3, 2, 3, 3, 2, 2, 1)
     return builder.as_markup()
 
-# --- Команды меню и информации ---
 @dp.message(Command("start", "menu"))
 async def start_cmd(message: Message):
     if not is_admin(message.from_user.id): return
@@ -207,7 +198,6 @@ async def clip_text_cmd(message: Message):
     else:
         await message.answer("📋 Буфер обмена пуст.")
 
-# --- Обработчики Инлайн Кнопок ---
 @dp.callback_query()
 async def process_callback(callback: CallbackQuery):
     if not is_admin(callback.from_user.id):
@@ -286,7 +276,6 @@ async def process_callback(callback: CallbackQuery):
         else:
             await callback.message.answer("⚠️ Нет активных задач на выключение.")
 
-# --- Управление процессами и консолью ---
 @dp.message(Command("kill"))
 async def kill_cmd(message: Message):
     if not is_admin(message.from_user.id): return
@@ -352,7 +341,6 @@ async def cmd_cmd(message: Message):
     except Exception as e:
         await message.answer(f"❌ Ошибка: {e}")
 
-# --- Сохранение присланных файлов на рабочий стол ---
 @dp.message(F.document | F.photo)
 async def file_handler(message: Message):
     if not is_admin(message.from_user.id): return
@@ -372,7 +360,6 @@ async def file_handler(message: Message):
     except Exception as e:
         await message.answer(f"❌ Ошибка сохранения: {e}")
 
-# --- Главная функция запуска ---
 async def main():
     await setup_bot_commands(bot)
     

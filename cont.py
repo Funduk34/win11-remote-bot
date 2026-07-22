@@ -33,11 +33,9 @@ def is_admin(user_id: int) -> bool:
 # --- Безопасное получение статуса системы ---
 def get_system_status() -> str:
     try:
-        # Неблокирующий замер CPU (0.2 секунды для точности)
         cpu = psutil.cpu_percent(interval=0.2)
         ram = psutil.virtual_memory()
         
-        # Автоматическое определение системного диска Windows
         system_drive = os.environ.get("SystemDrive", "C:") + "\\"
         try:
             disk = psutil.disk_usage(system_drive)
@@ -57,6 +55,26 @@ def get_system_status() -> str:
         )
     except Exception as e:
         return f"❌ Ошибка получения статуса: {e}"
+
+# --- Функция создания скриншота ---
+async def take_and_send_screenshot(target: Message | CallbackQuery):
+    shot_path = "screenshot.png"
+    try:
+        pyautogui.screenshot(shot_path)
+        photo = FSInputFile(shot_path)
+        if isinstance(target, Message):
+            await target.answer_photo(photo, caption="📸 Снимок экрана")
+        else:
+            await target.message.answer_photo(photo, caption="📸 Снимок экрана")
+    except Exception as e:
+        msg = f"❌ Ошибка скриншота: {e}"
+        if isinstance(target, Message):
+            await target.answer(msg)
+        else:
+            await target.message.answer(msg)
+    finally:
+        if os.path.exists(shot_path):
+            os.remove(shot_path)
 
 # --- Регистрация встроенного меню команд Telegram ---
 async def setup_bot_commands(bot: Bot):
@@ -81,7 +99,6 @@ async def setup_bot_commands(bot: Bot):
         BotCommand(command="help", description="❓ Справка по командам"),
     ]
     await bot.set_my_commands(commands, scope=BotCommandScopeDefault())
-
 
 # --- Генератор Главного Инлайн-Меню ---
 def get_main_keyboard():
@@ -114,8 +131,7 @@ def get_main_keyboard():
     builder.adjust(3, 2, 3, 3, 2, 2, 1)
     return builder.as_markup()
 
-
-# --- Команды открытия меню и справки ---
+# --- Команды меню и информации ---
 @dp.message(Command("start", "menu"))
 async def start_cmd(message: Message):
     if not is_admin(message.from_user.id): return
@@ -128,7 +144,7 @@ async def start_cmd(message: Message):
         f"👤 Пользователь: `{user}`\n"
         f"🖥 Имя ПК: `{pc_name}`\n"
         f"🕒 Время: `{now}`\n\n"
-        f"Используйте кнопки ниже или синее меню команд слева:",
+        f"Используйте кнопки ниже или меню команд:",
         parse_mode="Markdown",
         reply_markup=get_main_keyboard()
     )
@@ -139,13 +155,12 @@ async def help_cmd(message: Message):
     help_text = (
         "🛠 **Подробная справка по командам**\n\n"
         "❌ `/kill <имя или PID>` — Завершить процесс\n"
-        "*Пример:* `/kill chrome` или `/kill 14205`\n\n"
-        "⌨️ **Ручные команды:**\n"
-        "`/status` — Проверить состояние системы\n"
-        "`/setclip <текст>` — Записать в буфер обмена\n"
-        "`/msg <текст>` — Сообщение на экран ПК\n"
-        "`/cmd <команда>` — Выполнить в CMD/PowerShell\n"
-        "`/open <путь/URL>` — Запустить файл или сайт\n\n"
+        "📸 `/screenshot` — Сделать снимок экрана\n"
+        "📋 `/clip` — Прочитать буфер обмена\n"
+        "✏️ `/setclip <текст>` — Записать в буфер обмена\n"
+        "💬 `/msg <текст>` — Сообщение на экран ПК\n"
+        "💻 `/cmd <команда>` — Выполнить в CMD/PowerShell\n"
+        "🚀 `/open <путь/URL>` — Запустить файл или сайт\n\n"
         "💡 *Отправь любой файл или фото в этот чат, чтобы сохранить его на рабочий стол ПК.*"
     )
     await message.answer(help_text, parse_mode="Markdown")
@@ -155,6 +170,42 @@ async def status_text_cmd(message: Message):
     if not is_admin(message.from_user.id): return
     await message.answer(get_system_status(), parse_mode="Markdown")
 
+@dp.message(Command("screenshot"))
+async def screenshot_text_cmd(message: Message):
+    if not is_admin(message.from_user.id): return
+    await take_and_send_screenshot(message)
+
+@dp.message(Command("top"))
+async def top_text_cmd(message: Message):
+    if not is_admin(message.from_user.id): return
+    try:
+        processes = [proc.info for proc in psutil.process_iter(['name', 'cpu_percent', 'memory_percent'])]
+        top_cpu = sorted(processes, key=lambda p: p['cpu_percent'] or 0, reverse=True)[:5]
+        top_ram = sorted(processes, key=lambda p: p['memory_percent'] or 0, reverse=True)[:5]
+        
+        msg = "🔥 **Топ по CPU:**\n" + "".join([f"• `{p['name']}` — {p['cpu_percent']}%\n" for p in top_cpu])
+        msg += "\n🧠 **Топ по RAM:**\n" + "".join([f"• `{p['name']}` — {round(p['memory_percent'], 1)}%\n" for p in top_ram])
+        await message.answer(msg, parse_mode="Markdown")
+    except Exception as e:
+        await message.answer(f"❌ Ошибка получения процессов: {e}")
+
+@dp.message(Command("ip"))
+async def ip_text_cmd(message: Message):
+    if not is_admin(message.from_user.id): return
+    try: ext_ip = requests.get('https://api.ipify.org', timeout=5).text
+    except Exception: ext_ip = "Не определен"
+    try: local_ip = socket.gethostbyname(socket.gethostname())
+    except Exception: local_ip = "Не определен"
+    await message.answer(f"🌐 **Сетевые данные:**\n\nВнешний IP: `{ext_ip}`\nЛокальный IP: `{local_ip}`", parse_mode="Markdown")
+
+@dp.message(Command("clip"))
+async def clip_text_cmd(message: Message):
+    if not is_admin(message.from_user.id): return
+    text = pyperclip.paste()
+    if text:
+        await message.answer(f"📋 **Буфер обмена:**\n\n`{text[:3800]}`", parse_mode="Markdown")
+    else:
+        await message.answer("📋 Буфер обмена пуст.")
 
 # --- Обработчики Инлайн Кнопок ---
 @dp.callback_query()
@@ -188,14 +239,7 @@ async def process_callback(callback: CallbackQuery):
         await callback.message.answer(f"🌐 **Сетевые данные:**\n\nВнешний IP: `{ext_ip}`\nЛокальный IP: `{local_ip}`", parse_mode="Markdown")
 
     elif data == "cb_screenshot":
-        shot_path = "screenshot.png"
-        try:
-            pyautogui.screenshot(shot_path)
-            await callback.message.answer_photo(FSInputFile(shot_path), caption="📸 Снимок экрана")
-        except Exception as e:
-            await callback.message.answer(f"❌ Ошибка скриншота: {e}")
-        finally:
-            if os.path.exists(shot_path): os.remove(shot_path)
+        await take_and_send_screenshot(callback)
 
     elif data == "cb_clip":
         text = pyperclip.paste()
@@ -242,8 +286,7 @@ async def process_callback(callback: CallbackQuery):
         else:
             await callback.message.answer("⚠️ Нет активных задач на выключение.")
 
-
-# --- Завершение процесса (/kill) ---
+# --- Управление процессами и консолью ---
 @dp.message(Command("kill"))
 async def kill_cmd(message: Message):
     if not is_admin(message.from_user.id): return
@@ -270,8 +313,6 @@ async def kill_cmd(message: Message):
     else:
         await message.answer(f"❌ Процесс `{target}` не найден или недостаточно прав для его закрытия.", parse_mode="Markdown")
 
-
-# --- Остальные команды ---
 @dp.message(Command("setclip"))
 async def setclip_cmd(message: Message):
     if not is_admin(message.from_user.id): return
@@ -285,7 +326,7 @@ async def msg_cmd(message: Message):
     if not is_admin(message.from_user.id): return
     args = message.text.split(maxsplit=1)
     if len(args) < 2: return await message.answer("⚠️ Пример: `/msg Привет`", parse_mode="Markdown")
-    ctypes.windll.user32.MessageBoxW(0, args[1], "Сообщение от Бот", 0x40 | 0x10000)
+    ctypes.windll.user32.MessageBoxW(0, args[1], "Сообщение от Бота", 0x40 | 0x10000)
     await message.answer("💬 Окно с сообщением показано на ПК.")
 
 @dp.message(Command("open"))
@@ -330,7 +371,6 @@ async def file_handler(message: Message):
         await message.answer(f"📥 **Файл сохранен!**\n\n📁 Путь: `{save_path}`", parse_mode="Markdown")
     except Exception as e:
         await message.answer(f"❌ Ошибка сохранения: {e}")
-
 
 # --- Главная функция запуска ---
 async def main():

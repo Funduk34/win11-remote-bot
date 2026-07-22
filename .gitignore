@@ -1,0 +1,24 @@
+# Секретные данные (САМОЕ ВАЖНОЕ - чтобы токен не попал на GitHub!)
+.env
+.env.*
+
+# Временные файлы, создаваемые ботом
+screenshot.png
+BotReceived/
+
+# Кэш Python и временные файлы
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Виртуальное окружение Python (если есть)
+venv/
+.venv/
+env/
+ENV/
+
+# Папки и настройки редактора (VS Code)
+.vscode/
+.idea/

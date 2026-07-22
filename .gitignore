@@ -22,3 +22,4 @@ ENV/
 # Папки и настройки редактора (VS Code)
 .vscode/
 .idea/
+*.bat
